@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Minecraft-1.21.11%20%7C%2026.1%20%E2%86%92%2026.3-62b47a?logo=minecraft&logoColor=white" alt="Minecraft 1.21.11 et 26.1 à 26.3">
   <img src="https://img.shields.io/badge/loader-Fabric-e0b040?logo=fabric&logoColor=white" alt="Fabric">
-  <img src="https://img.shields.io/badge/license-CC0--1.0-blue" alt="License CC0-1.0">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="License MIT">
   <img src="https://img.shields.io/modrinth/dt/francetierstagger?logo=modrinth&label=t%C3%A9l%C3%A9chargements&color=1bd96a" alt="Téléchargements Modrinth">
 </p>
 
@@ -62,4 +62,4 @@ Le jar est généré dans `build/libs/`.
 
 ## Licence
 
-CC0-1.0 — voir [LICENSE](LICENSE).
+MIT — voir [LICENSE](LICENSE).
