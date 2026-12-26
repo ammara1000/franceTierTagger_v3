@@ -83,6 +83,20 @@
       "height": 12,
       "ascent": 12,
       "chars": ["\uF00B"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/spear_mace.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": ["\uF00C"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/shieldless.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": ["\uF00D"]
     }
   ]
 }

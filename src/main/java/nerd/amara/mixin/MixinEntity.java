@@ -26,7 +26,7 @@ public abstract class MixinEntity {
             ModConfig config = AutoConfig.getConfigHolder(ModConfig.class).getConfig();
             if (config.enabled && config.showInNametag) {
                 String pseudo = player.getName().getString();
-                PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+                PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(config.tierlist.cacheKey(pseudo));
                 if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
                     String currentText = textDisplay.getText().getString();
                     String suffix = ShowedTier.showed_tier(cached.info, config);

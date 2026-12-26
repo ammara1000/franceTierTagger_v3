@@ -51,6 +51,97 @@
     {
       "type": "reference",
       "id": "minecraft:default"
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/og_vanilla.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB00"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/trident.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB01"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/diamond_vanilla.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB02"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/speed.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB03"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/bed.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB04"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/bow.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB05"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/elytra.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB06"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/spear_mace.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB07"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/minecart.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB08"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/creeper.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB09"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/manhunt.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB0A"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/shieldless.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB0B"]
+    },
+    {
+      "type": "bitmap",
+      "file": "frtl:font/gamemodes/subtiers/debuff.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uEB0C"]
     }
   ]
 }

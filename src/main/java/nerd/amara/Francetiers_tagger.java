@@ -3,6 +3,7 @@ package nerd.amara;
 import me.shedaniel.autoconfig.AutoConfig;
 import nerd.amara.tiers.PlayerInfo;
 import nerd.amara.tiers.Tier;
+import nerd.amara.tiers.Tierlist;
 import net.fabricmc.api.ClientModInitializer;
 
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -34,6 +35,8 @@ public class Francetiers_tagger implements ClientModInitializer {
 	public static String web_url = "https://francetiers.fr/search_playerV2.php?pseudo=";
 	public static CopyOnWriteArrayList<Display.TextDisplay> TextDisplayList = new CopyOnWriteArrayList<>();
 	public static ConcurrentHashMap<Display.TextDisplay, Component> OriginalTextMap = new ConcurrentHashMap<>();
+	private static final int TIER_RETRY_INTERVAL_TICKS = 100;
+	private static int ticksSinceTierRetry = 0;
 
 	@Override
 	public void onInitializeClient() {
@@ -81,50 +84,13 @@ public class Francetiers_tagger implements ClientModInitializer {
 		});
 
 		AutoConfig.getConfigHolder(ModConfig.class).registerSaveListener((manager, data) -> {
-			TierSuffixCache.clear();
-			if (Minecraft.getInstance().level != null) {
-				for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
-					if (entity instanceof Player player) {
-						String pseudo = player.getName().getString();
-						PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
-						if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
-							String newSuffix = ShowedTier.showed_tier(cached.info, data);
-							((TierModifier) player).setSuffix(newSuffix);
-							TierSuffixCache.putSuffix(pseudo, newSuffix);
-							for (Entity passenger : player.getPassengers()) {
-								if (passenger instanceof Display.TextDisplay textDisplay) {
-									updateTextDisplay(textDisplay);
-								}
-							}
-						}
-					}
-				}
-			}
+			refreshPlayerTags();
 			return InteractionResult.SUCCESS;
 		});
 
 		ClientEntityEvents.ENTITY_LOAD.register(((entity, clientWorld) -> {
 			if (entity instanceof Player player) {
-				String pseudo = player.getName().getString();
-				RequestManager.fetchPlayerInfo(pseudo,
-						(PlayerInfo info) -> {
-							String suffix = ShowedTier.showed_tier(info);
-							((TierModifier) player).setSuffix(suffix);
-							TierSuffixCache.putSuffix(pseudo, suffix);
-							for (Entity passenger : player.getPassengers()) {
-								if (passenger instanceof Display.TextDisplay textDisplay) {
-									TextDisplayList.addIfAbsent(textDisplay);
-									updateTextDisplay(textDisplay);
-								}
-							}
-						},
-						(Http.Status status) -> {
-							if (status == Http.Status.NOT_FOUND) {
-								LOGGER.debug("{} n'est pas classé sur FranceTiers", pseudo);
-							} else {
-								LOGGER.warn("Impossible de récupérer le tier de {} ({})", pseudo, status);
-							}
-						});
+				loadPlayerTier(player);
 			} else if (entity instanceof Display.TextDisplay textDisplay) {
 				Entity vehicle = textDisplay.getVehicle();
 				if (vehicle instanceof Player player) {
@@ -154,6 +120,11 @@ public class Francetiers_tagger implements ClientModInitializer {
 				}
 			}
 
+			if (++ticksSinceTierRetry >= TIER_RETRY_INTERVAL_TICKS) {
+				ticksSinceTierRetry = 0;
+				loadMissingTiers(world.players());
+			}
+
 			ModConfig config = AutoConfig.getConfigHolder(ModConfig.class).getConfig();
 			if (!config.enabled || !config.showParticles) return;
 
@@ -161,7 +132,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 				if (player.isInvisible()) continue;
 
 				String pseudo = player.getName().getString();
-				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(config.tierlist.cacheKey(pseudo));
 				if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
 					Tier tierObj = ShowedTier.getDisplayedTierObj(cached.info, config);
 					if (tierObj != null && tierObj.tier != null) {
@@ -190,6 +161,61 @@ public class Francetiers_tagger implements ClientModInitializer {
 		LOGGER.info("france tiers tagger initialized");
 	}
 
+	private static void refreshPlayerTags() {
+		TierSuffixCache.clear();
+		for (Display.TextDisplay textDisplay : TextDisplayList) {
+			Component original = resolveOriginalText(textDisplay.getText(), OriginalTextMap.get(textDisplay));
+			if (original != null) {
+				textDisplay.setText(original);
+			}
+		}
+		if (Minecraft.getInstance().level != null) {
+			for (Player player : Minecraft.getInstance().level.players()) {
+				((TierModifier) player).setSuffix(null);
+				loadPlayerTier(player);
+			}
+		}
+	}
+
+	private static void loadPlayerTier(Player player) {
+		String pseudo = player.getName().getString();
+		Tierlist tierlist = ModConfig.activeTierlist();
+		RequestManager.fetchPlayerInfo(pseudo, tierlist,
+				(PlayerInfo info) -> {
+					if (tierlist != ModConfig.activeTierlist()) return;
+					String suffix = ShowedTier.showed_tier(info);
+					((TierModifier) player).setSuffix(suffix);
+					TierSuffixCache.putSuffix(pseudo, suffix);
+					for (Entity passenger : player.getPassengers()) {
+						if (passenger instanceof Display.TextDisplay textDisplay) {
+							TextDisplayList.addIfAbsent(textDisplay);
+							updateTextDisplay(textDisplay);
+						}
+					}
+				},
+				(Http.Status status) -> {
+					if (status == Http.Status.NOT_FOUND) {
+						LOGGER.debug("{} n'est pas classé sur FranceTiers", pseudo);
+					} else {
+						LOGGER.warn("Impossible de récupérer le tier de {} ({})", pseudo, status);
+					}
+				});
+	}
+
+	private static void loadMissingTiers(Iterable<? extends Player> players) {
+		Tierlist tierlist = ModConfig.activeTierlist();
+		for (Player player : players) {
+			if (((TierModifier) player).getSuffix() != null) continue;
+
+			String pseudo = player.getName().getString();
+			PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(tierlist.cacheKey(pseudo));
+			boolean found = cached != null && cached.result == PlayerInfoCache.Result.FOUND;
+			if (found || PlayerInfoCache.isExpired(tierlist.cacheKey(pseudo))) {
+				loadPlayerTier(player);
+			}
+		}
+	}
+
 	public static void updateTextDisplay(Display.TextDisplay textDisplay) {
 		if (textDisplay.isRemoved()) {
 			TextDisplayList.remove(textDisplay);
@@ -200,7 +226,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 		if (vehicle instanceof Player player) {
 			String pseudo = player.getName().getString();
 			if (textDisplay.getText().getString().contains(pseudo)) {
-				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(ModConfig.activeTierlist().cacheKey(pseudo));
 				if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
 					setTextInTextDisplay(cached.info, textDisplay, pseudo);
 				}
@@ -223,14 +249,16 @@ public class Francetiers_tagger implements ClientModInitializer {
 		}
 	}
 
+	static Component resolveOriginalText(Component current, Component stored) {
+		return FontConstants.hasTierFont(current) ? stored : current;
+	}
+
 	public static void setTextInTextDisplay(PlayerInfo info, Display.TextDisplay textDisplay, String pseudo){
-		Component original = OriginalTextMap.get(textDisplay);
+		Component original = resolveOriginalText(textDisplay.getText(), OriginalTextMap.get(textDisplay));
 		if (original == null) {
-			original = textDisplay.getText();
-			if (!FontConstants.hasTierFont(original)) {
-				OriginalTextMap.put(textDisplay, original);
-			}
+			return;
 		}
+		OriginalTextMap.put(textDisplay, original);
 		textDisplay.setText(setSuffixTextDisplay(original, ShowedTier.showed_tier(info), pseudo));
 	}
 }

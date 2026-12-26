@@ -1,7 +1,7 @@
 package nerd.amara;
 
-import nerd.amara.tiers.GamemodeType;
 import nerd.amara.tiers.PlayerInfo;
+import nerd.amara.tiers.Tierlist;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.ChatFormatting;
@@ -11,11 +11,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.Display;
-import net.minecraft.world.entity.Entity;
 import org.lwjgl.glfw.GLFW;
-
-import static nerd.amara.Francetiers_tagger.setTextInTextDisplay;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -54,13 +50,10 @@ public class Keybinds {
             while (change_gamemode.consumeClick()) {
                 me.shedaniel.autoconfig.ConfigHolder<ModConfig> holder = me.shedaniel.autoconfig.AutoConfig.getConfigHolder(ModConfig.class);
                 ModConfig config = holder.getConfig();
-                GamemodeType[] values = GamemodeType.values();
-                int nextIndex = (config.gamemode.ordinal() + 1) % values.length;
-                config.gamemode = values[nextIndex];
+                config.selectNextGamemode();
                 holder.save();
-                refreshAllPlayerTags();
                 if (client.player != null) {
-                    client.player.sendOverlayMessage(Component.translatable("francetiers_tagger.message.gamemode_selected", Component.literal(config.gamemode.getDisplayName()).withStyle(s -> s.withColor(ChatFormatting.AQUA))));
+                    client.player.sendOverlayMessage(Component.translatable("francetiers_tagger.message.gamemode_selected", Component.literal(config.activeGamemode().getDisplayName()).withStyle(s -> s.withColor(ChatFormatting.AQUA))));
                 }
             }
 
@@ -79,38 +72,15 @@ public class Keybinds {
                     }
                     if (closestPlayer != null) {
                         String pseudo = closestPlayer.getName().getString();
-                        RequestManager.fetchPlayerInfo(pseudo, (PlayerInfo info) -> {
+                        Tierlist tierlist = ModConfig.activeTierlist();
+                        RequestManager.fetchPlayerInfo(pseudo, tierlist, (PlayerInfo info) -> {
                             client.execute(() -> {
-                                client.setScreen(new TierScreen(info));
+                                client.setScreen(new TierScreen(info, tierlist));
                             });
                         }, null);
                     }
                 }
             }
         });
-    }
-
-    public static void refreshAllPlayerTags() {
-        TierSuffixCache.clear();
-        ClientLevel world = Minecraft.getInstance().level;
-        if (world != null) {
-            for (AbstractClientPlayer player : world.players()) {
-                String pseudo = player.getName().getString();
-                RequestManager.fetchPlayerInfo(pseudo,
-                        (PlayerInfo info) -> {
-                            ((TierModifier) player).setSuffix(ShowedTier.showed_tier(info));
-                            if (!player.getPassengers().isEmpty()) {
-                                for (Entity i : player.getPassengers()) {
-                                    if (i instanceof Display.TextDisplay textDisplay) {
-                                        if (textDisplay.getText().getString().contains(pseudo)) {
-                                            setTextInTextDisplay(info, textDisplay, pseudo);
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        null);
-            }
-        }
     }
 }
