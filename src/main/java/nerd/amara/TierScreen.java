@@ -1,9 +1,10 @@
 package nerd.amara;
 
 import me.shedaniel.autoconfig.AutoConfig;
-import nerd.amara.tiers.GamemodeType;
+import nerd.amara.tiers.Gamemode;
 import nerd.amara.tiers.PlayerInfo;
 import nerd.amara.tiers.TierRank;
+import nerd.amara.tiers.Tierlist;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -26,15 +27,28 @@ import java.util.concurrent.CompletableFuture;
 
 public class TierScreen extends Screen {
 
-    private final PlayerInfo playerInfo;
+    private static final String[][] MAIN_ROWS = {
+            {"Dia SMP", "Pot", "Nethpot", "SMP"},
+            {"Sword", "Vanilla", "Axe", "UHC"},
+            {"Mace"}
+    };
+    private static final String[][] SUB_ROWS = {
+            {"OGV", "Trident", "DiamondVanilla", "Speed", "Bed"},
+            {"Bow", "Elytra", "SpearMace", "Cart", "Creeper"},
+            {"Manhunt", "Shieldless", "Debuff"}
+    };
+
+    private PlayerInfo playerInfo;
+    private Tierlist tierlist;
     private Identifier playerAvatarId;
     private boolean avatarLoaded = false;
     
     private static final Set<String> REGISTERED_AVATARS = new HashSet<>();
 
-    public TierScreen(PlayerInfo playerInfo) {
+    public TierScreen(PlayerInfo playerInfo, Tierlist tierlist) {
         super(Component.translatable("francetiers_tagger.screen.profile_title", playerInfo.pseudo));
         this.playerInfo = playerInfo;
+        this.tierlist = tierlist;
         
         CompletableFuture.runAsync(() -> {
             try {
@@ -85,8 +99,28 @@ public class TierScreen extends Screen {
         int buttonY = Math.min(this.height - 24, startY + windowHeight + 4);
         
         this.addRenderableWidget(Button.builder(net.minecraft.network.chat.CommonComponents.GUI_DONE, button -> this.onClose())
-                .bounds(this.width / 2 - 50, buttonY, 100, 20)
+                .bounds(this.width / 2 + 2, buttonY, 100, 20)
                 .build());
+        this.addRenderableWidget(Button.builder(switchLabel(), this::switchTierlist)
+                .bounds(this.width / 2 - 102, buttonY, 100, 20)
+                .build());
+    }
+
+    private Component switchLabel() {
+        return Component.literal(tierlist.other().getDisplayName());
+    }
+
+    private void switchTierlist(Button button) {
+        Tierlist target = tierlist.other();
+        button.active = false;
+        RequestManager.fetchPlayerInfo(playerInfo.pseudo, target,
+                info -> {
+                    this.playerInfo = info;
+                    this.tierlist = target;
+                    button.setMessage(switchLabel());
+                    button.active = true;
+                },
+                status -> button.active = true);
     }
 
     @Override
@@ -113,7 +147,6 @@ public class TierScreen extends Screen {
 
         int leftPaneWidth = Math.max(76, (int) (windowWidth * 0.28f));
         int rightPaneWidth = windowWidth - leftPaneWidth;
-        int gridCenterX = startX + leftPaneWidth + rightPaneWidth / 2;
         int avatarX = startX + (leftPaneWidth - 54) / 2;
         int avatarY = startY + 34;
         
@@ -156,7 +189,7 @@ public class TierScreen extends Screen {
             context.drawCenteredString(this.font, titleText, this.width / 2, startY + 10, 0xFFFFFFFF);
         }
         
-        String rankStr = playerInfo.global_rank != null ? "#" + playerInfo.global_rank : "-";
+        String rankStr = playerInfo.global_rank != null && !playerInfo.global_rank.equals("0") ? "#" + playerInfo.global_rank : "-";
         String ptsStr = playerInfo.total_points != null ? playerInfo.total_points : "0";
         
         Component rankText = Component.translatable("francetiers_tagger.screen.global_rank", rankStr);
@@ -166,18 +199,19 @@ public class TierScreen extends Screen {
         context.drawString(this.font, rankText, startX + 14, startY + windowHeight - 18, 0xFFAAAAAA);
         context.drawString(this.font, pointsText, startX + windowWidth - pointsWidth - 14, startY + windowHeight - 18, 0xFF55FF55);
 
-        String[] row1 = {"Dia SMP", "Pot", "Nethpot", "SMP"};
-        String[] row2 = {"Sword", "Vanilla", "Axe", "UHC"};
-        String[] row3 = {"Mace"};
-        
-        int spacing = Math.min(60, (rightPaneWidth - 20) / 3);
+        String[][] rows = tierlist == Tierlist.SUB_FRANCETIERS ? SUB_ROWS : MAIN_ROWS;
+        int columnGaps = rows[0].length - 1;
+        int firstColumnX = avatarX + 80;
+        int lastColumnX = startX + windowWidth - 35;
+        int spacing = Math.min(60, (lastColumnX - firstColumnX) / columnGaps);
+        int gridCenterX = Math.min(startX + leftPaneWidth + rightPaneWidth / 2, lastColumnX - spacing * columnGaps / 2);
         int rowSpacing = Math.min(45, (windowHeight - 80) / 3);
         int gridY = startY + 38;
         
         List<Component> tooltip = null;
-        tooltip = drawRow(context, row1, gridCenterX, gridY, spacing, mouseX, mouseY, tooltip);
-        tooltip = drawRow(context, row2, gridCenterX, gridY + rowSpacing, spacing, mouseX, mouseY, tooltip);
-        tooltip = drawRow(context, row3, gridCenterX, gridY + rowSpacing * 2, spacing, mouseX, mouseY, tooltip);
+        for (int i = 0; i < rows.length; i++) {
+            tooltip = drawRow(context, rows[i], gridCenterX, gridY + rowSpacing * i, spacing, mouseX, mouseY, tooltip);
+        }
 
         if (tooltip != null) {
             context.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
@@ -195,13 +229,13 @@ public class TierScreen extends Screen {
         for (int i = 0; i < modes.length; i++) {
             String mode = modes[i];
             int x = startX + i * spacing;
-            GamemodeType modeType = GamemodeType.fromName(mode);
+            Gamemode modeType = Gamemode.fromName(mode);
             
             String tierText = "-";
             nerd.amara.tiers.Tier matchedTier = null;
             if (playerInfo.tiers != null) {
                 for (Map.Entry<String, nerd.amara.tiers.Tier> entry : playerInfo.tiers.entrySet()) {
-                    if (GamemodeType.fromName(entry.getKey()) == modeType) {
+                    if (Gamemode.fromName(entry.getKey()) == modeType) {
                         matchedTier = entry.getValue();
                         tierText = entry.getValue().tier;
                         break;

@@ -2,15 +2,22 @@ package nerd.amara;
 
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigHolder;
+import nerd.amara.tiers.Gamemode;
 import nerd.amara.tiers.GamemodeType;
+import nerd.amara.tiers.SubGamemodeType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public class InventoryChecker {
 
@@ -19,15 +26,13 @@ public class InventoryChecker {
             return;
         }
 
-        GamemodeType detected = detect(client.player.getInventory());
+        Gamemode detected = detect(client.player.getInventory());
         if (detected != null) {
             ConfigHolder<ModConfig> holder = AutoConfig.getConfigHolder(ModConfig.class);
             ModConfig config = holder.getConfig();
-            boolean changed = (config.gamemode != detected);
-            if (changed) {
-                config.gamemode = detected;
+            if (config.activeGamemode() != detected) {
+                config.selectGamemode(detected);
                 holder.save();
-                Keybinds.refreshAllPlayerTags();
             }
             client.player.displayClientMessage(Component.translatable("francetiers_tagger.kit.detected", Component.literal(detected.getDisplayName()).withStyle(s -> s.withColor(ChatFormatting.AQUA).withBold(true))), true);
         } else if (showMessage) {
@@ -35,7 +40,7 @@ public class InventoryChecker {
         }
     }
 
-    public static GamemodeType detect(Inventory inventory) {
+    public static Gamemode detect(Inventory inventory) {
         if (checkVanilla(inventory)) return GamemodeType.CRYSTAL;
         if (checkSword(inventory)) return GamemodeType.SWORD;
         if (checkUhc(inventory)) return GamemodeType.UHC;
@@ -45,6 +50,33 @@ public class InventoryChecker {
         if (checkAxe(inventory)) return GamemodeType.AXE;
         if (checkMace(inventory)) return GamemodeType.MACE;
         if (checkDiamondSmp(inventory)) return GamemodeType.DIASMP;
+        return detectSub(inventory);
+    }
+
+    private static SubGamemodeType detectSub(Inventory inventory) {
+        Set<Item> items = new HashSet<>();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            items.add(inventory.getItem(i).getItem());
+        }
+        return detectSub(items);
+    }
+
+    static SubGamemodeType detectSub(Set<Item> items) {
+        if (items.containsAll(TRIDENT_REQUIRED)) return SubGamemodeType.TRIDENT;
+        if (items.containsAll(CREEPER_REQUIRED)) return SubGamemodeType.CREEPER;
+        if (items.containsAll(CART_REQUIRED)) return SubGamemodeType.CART;
+        if (items.containsAll(MANHUNT_REQUIRED)) return SubGamemodeType.MANHUNT;
+        if (items.containsAll(DIAMOND_VANILLA_REQUIRED) && !items.contains(Items.RESPAWN_ANCHOR)) return SubGamemodeType.DIAMOND_VANILLA;
+        if (items.containsAll(OGV_REQUIRED) && Collections.disjoint(items, OGV_NON_ALLOWED)) return SubGamemodeType.OGV;
+        if (items.containsAll(DEBUFF_REQUIRED)) return SubGamemodeType.DEBUFF;
+        if (items.containsAll(SPEAR_MACE_REQUIRED)) return SubGamemodeType.SPEAR_MACE;
+        if (items.containsAll(ELYTRA_REQUIRED) && !items.contains(Items.MACE)) return SubGamemodeType.ELYTRA;
+        if (items.containsAll(SHIELDLESS_REQUIRED) && !items.contains(Items.SHIELD) && !items.contains(Items.MACE)) return SubGamemodeType.SHIELDLESS;
+        if (items.containsAll(BED_REQUIRED) && items.stream().anyMatch(item -> item instanceof BlockItem block && block.getBlock() instanceof BedBlock)
+                && !items.contains(Items.END_CRYSTAL) && !items.contains(Items.RESPAWN_ANCHOR)) return SubGamemodeType.BED;
+        Set<Item> carried = items.stream().filter(item -> item != Items.AIR).collect(Collectors.toSet());
+        if (carried.equals(SPEED_EXACT)) return SubGamemodeType.SPEED;
+        if (carried.equals(BOW_EXACT)) return SubGamemodeType.BOW;
         return null;
     }
 
@@ -352,6 +384,34 @@ public class InventoryChecker {
     private static boolean hasItem(ItemStack stack, Item item) {
         return stack.getItem() == item;
     }
+
+    private static final Set<Item> TRIDENT_REQUIRED = Set.of(Items.TRIDENT, Items.TURTLE_HELMET, Items.GOLDEN_CHESTPLATE);
+
+    private static final Set<Item> CREEPER_REQUIRED = Set.of(Items.CREEPER_SPAWN_EGG, Items.CHAINMAIL_CHESTPLATE);
+
+    private static final Set<Item> CART_REQUIRED = Set.of(Items.TNT_MINECART, Items.RAIL, Items.BOW, Items.NETHERITE_CHESTPLATE);
+
+    private static final Set<Item> MANHUNT_REQUIRED = Set.of(Items.IRON_SWORD, Items.SCAFFOLDING, Items.SLIME_BLOCK, Items.POINTED_DRIPSTONE, Items.DIAMOND_CHESTPLATE);
+
+    private static final Set<Item> DIAMOND_VANILLA_REQUIRED = Set.of(Items.DIAMOND_SWORD, Items.DIAMOND_CHESTPLATE, Items.END_CRYSTAL, Items.OBSIDIAN);
+
+    private static final Set<Item> OGV_REQUIRED = Set.of(Items.DIAMOND_SWORD, Items.DIAMOND_CHESTPLATE, Items.BOW, Items.SPLASH_POTION, Items.GOLDEN_APPLE, Items.ENDER_PEARL);
+
+    private static final Set<Item> OGV_NON_ALLOWED = Set.of(Items.END_CRYSTAL, Items.SHIELD, Items.DIAMOND_AXE, Items.NETHERITE_AXE, Items.MACE);
+
+    private static final Set<Item> SPEAR_MACE_REQUIRED = Set.of(Items.NETHERITE_SPEAR, Items.MACE, Items.WIND_CHARGE, Items.NETHERITE_CHESTPLATE);
+
+    private static final Set<Item> SPEED_EXACT = Set.of(Items.DIAMOND_SWORD, Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.IRON_LEGGINGS, Items.DIAMOND_BOOTS);
+
+    private static final Set<Item> BOW_EXACT = Set.of(Items.BOW, Items.ARROW, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
+
+    private static final Set<Item> DEBUFF_REQUIRED = Set.of(Items.WOODEN_SWORD, Items.CROSSBOW, Items.SPLASH_POTION, Items.LEATHER_CHESTPLATE);
+
+    private static final Set<Item> ELYTRA_REQUIRED = Set.of(Items.ELYTRA, Items.FIREWORK_ROCKET, Items.NETHERITE_SWORD, Items.CROSSBOW);
+
+    private static final Set<Item> SHIELDLESS_REQUIRED = Set.of(Items.DIAMOND_SWORD, Items.NETHERITE_AXE, Items.DIAMOND_CHESTPLATE, Items.WIND_CHARGE, Items.BLUE_ICE);
+
+    private static final Set<Item> BED_REQUIRED = Set.of(Items.NETHERITE_SWORD, Items.NETHERITE_CHESTPLATE, Items.OBSIDIAN);
 
     private static final Set<Item> SWORD_NON_ALLOWED = Set.of(
             Items.DIAMOND_AXE,

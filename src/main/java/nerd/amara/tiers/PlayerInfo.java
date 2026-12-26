@@ -14,4 +14,8 @@ public class PlayerInfo {
     public String text_color;
     public String region;
     public String uuid;
+
+    public boolean isKnownPlayer() {
+        return pseudo != null && !pseudo.isBlank();
+    }
 }

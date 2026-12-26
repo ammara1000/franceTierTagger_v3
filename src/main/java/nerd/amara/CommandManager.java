@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import nerd.amara.tiers.PlayerInfo;
+import nerd.amara.tiers.Tierlist;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -82,10 +83,11 @@ public class CommandManager {
             sendSimpleError(Component.translatable("francetiers_tagger.command.error.specify_name_show"));
             return;
         }
-        RequestManager.fetchPlayerInfo(name,
+        Tierlist tierlist = ModConfig.activeTierlist();
+        RequestManager.fetchPlayerInfo(name, tierlist,
                 (PlayerInfo info) -> {
                     Minecraft.getInstance().execute(() -> {
-                        Minecraft.getInstance().setScreen(new TierScreen(info));
+                        Minecraft.getInstance().setScreen(new TierScreen(info, tierlist));
                     });
                 },
                 (Http.Status status) -> sendTwoTone(Component.translatable("francetiers_tagger.command.error.prefix", name), ChatFormatting.RED, describeError(status)));
@@ -96,7 +98,8 @@ public class CommandManager {
             sendSimpleError(Component.translatable("francetiers_tagger.command.error.specify_name_refresh"));
             return;
         }
-        RequestManager.forcePlayerInfoRefresh(name,
+        Tierlist tierlist = ModConfig.activeTierlist();
+        RequestManager.forcePlayerInfoRefresh(name, tierlist,
                 (PlayerInfo info) -> {
                     sendTwoTone(Component.translatable("francetiers_tagger.command.refresh.success"), ChatFormatting.GREEN, Component.literal(name));
                     Minecraft.getInstance().execute(() -> {
@@ -116,7 +119,7 @@ public class CommandManager {
                                 Francetiers_tagger.setTextInTextDisplay(info, td, name);
                             }
                         }
-                        client.setScreen(new TierScreen(info));
+                        client.setScreen(new TierScreen(info, tierlist));
                     });
                 },
                 (Http.Status status) -> sendTwoTone(Component.translatable("francetiers_tagger.command.error.prefix", name), ChatFormatting.RED, describeError(status)),

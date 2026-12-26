@@ -6,7 +6,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 
-public enum GamemodeType {
+public enum GamemodeType implements Gamemode {
     ALL("All", -1, "", null),
     MACE("Mace", 0, "\uF007", Identifier.fromNamespaceAndPath("frtl", "gamemodes/mctiers")),
     SMP("SMP", 1, "\uF004", Identifier.fromNamespaceAndPath("frtl", "gamemodes/mctiers")),
@@ -31,6 +31,7 @@ public enum GamemodeType {
         this.iconFontId = iconFontId;
     }
 
+    @Override
     public String getDisplayName() {
         return displayName;
     }
@@ -47,6 +48,7 @@ public enum GamemodeType {
         return iconFontId;
     }
 
+    @Override
     public String getGamemodeChar(int level) {
         if (offset == -1) {
             return "";
@@ -66,6 +68,7 @@ public enum GamemodeType {
         return getIconText(false);
     }
 
+    @Override
     public Component getIconText(boolean old) {
         if (iconFontId == null || iconChar.isEmpty()) {
             return Component.empty();
@@ -77,6 +80,21 @@ public enum GamemodeType {
                 : Identifier.fromNamespaceAndPath("frtl", "gamemodes/old");
         }
         return Component.literal(iconChar).setStyle(Style.EMPTY.withFont(new FontDescription.Resource(fontId)).withColor(0xFFFFFFFF));
+    }
+
+    @Override
+    public Tierlist getTierlist() {
+        return Tierlist.FRANCETIERS;
+    }
+
+    @Override
+    public boolean isAll() {
+        return this == ALL;
+    }
+
+    @Override
+    public boolean isOff() {
+        return this == MOD_OFF;
     }
 
     public static GamemodeType fromName(String name) {

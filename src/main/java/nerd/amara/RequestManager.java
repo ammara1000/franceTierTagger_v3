@@ -1,10 +1,10 @@
 package nerd.amara;
 
 import nerd.amara.tiers.PlayerInfo;
+import nerd.amara.tiers.Tierlist;
 import net.minecraft.client.Minecraft;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,7 +36,7 @@ public class RequestManager {
         }
     }
 
-    public static void fetchPlayerInfo(String pseudo, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError) {
+    public static void fetchPlayerInfo(String pseudo, Tierlist tierlist, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError) {
         if (pseudo == null || !PSEUDO_PATTERN.matcher(pseudo).matches()) {
             if (onError != null) {
                 dispatchOnClient(() -> onError.accept(Http.Status.NOT_FOUND));
@@ -44,7 +44,7 @@ public class RequestManager {
             return;
         }
 
-        String key = pseudo.toLowerCase(Locale.ROOT);
+        String key = tierlist.cacheKey(pseudo);
         PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(key);
         boolean isExpired = PlayerInfoCache.isExpired(key);
 
@@ -71,9 +71,13 @@ public class RequestManager {
             executor.submit(() -> {
                 try {
                     String encodedPseudo = URLEncoder.encode(pseudo, StandardCharsets.UTF_8);
-                    Http.HttpResult<PlayerInfo> result = Http.getJson(Francetiers_tagger.web_url + encodedPseudo, PlayerInfo.class);
-                    if (result.status == Http.Status.OK && result.data != null) {
+                    Http.HttpResult<PlayerInfo> result = Http.getJson(Francetiers_tagger.web_url + encodedPseudo + tierlist.getUrlSuffix(), PlayerInfo.class);
+                    if (result.status == Http.Status.OK && (result.data == null || !result.data.isKnownPlayer())) {
+                        result = Http.HttpResult.error(result.data == null ? Http.Status.PARSE_ERROR : Http.Status.NOT_FOUND);
+                    }
+                    if (result.status == Http.Status.OK) {
                         PlayerInfoCache.putFound(k, result.data);
+                        TierSuffixCache.invalidate(pseudo);
                     } else if (result.status == Http.Status.NOT_FOUND) {
                         PlayerInfoCache.putNotFound(k);
                     } else {
@@ -105,7 +109,7 @@ public class RequestManager {
         });
     }
 
-    public static void forcePlayerInfoRefresh(String pseudo, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError, Consumer<Long> onCooldown) {
+    public static void forcePlayerInfoRefresh(String pseudo, Tierlist tierlist, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError, Consumer<Long> onCooldown) {
         if (pseudo == null || !PSEUDO_PATTERN.matcher(pseudo).matches()) {
             if (onError != null) {
                 dispatchOnClient(() -> onError.accept(Http.Status.NOT_FOUND));
@@ -113,7 +117,7 @@ public class RequestManager {
             return;
         }
 
-        String key = pseudo.toLowerCase(Locale.ROOT);
+        String key = tierlist.cacheKey(pseudo);
         long now = System.currentTimeMillis();
         Long last = lastForceRefresh.get(key);
         if (last != null) {
@@ -128,6 +132,6 @@ public class RequestManager {
         }
         lastForceRefresh.put(key, now);
         PlayerInfoCache.invalidate(key);
-        fetchPlayerInfo(pseudo, onSuccess, onError);
+        fetchPlayerInfo(pseudo, tierlist, onSuccess, onError);
     }
 }
