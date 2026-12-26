@@ -16,13 +16,14 @@ public class TierSuffixCache {
             return "";
         }
         String key = normalize(pseudo);
-        return cache.computeIfAbsent(key, k -> {
+        String suffix = cache.computeIfAbsent(key, k -> {
             PlayerInfoCache.CachedEntry entry = PlayerInfoCache.get(k);
             if (entry != null && entry.result == PlayerInfoCache.Result.FOUND && entry.info != null) {
                 return ShowedTier.showed_tier(entry.info);
             }
-            return "";
+            return null;
         });
+        return suffix != null ? suffix : "";
     }
 
     public static void putSuffix(String pseudo, String suffix) {

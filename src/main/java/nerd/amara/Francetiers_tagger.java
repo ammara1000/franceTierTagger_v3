@@ -34,6 +34,8 @@ public class Francetiers_tagger implements ClientModInitializer {
 	public static String web_url = "https://francetiers.fr/search_playerV2.php?pseudo=";
 	public static CopyOnWriteArrayList<Display.TextDisplay> TextDisplayList = new CopyOnWriteArrayList<>();
 	public static ConcurrentHashMap<Display.TextDisplay, Component> OriginalTextMap = new ConcurrentHashMap<>();
+	private static final int TIER_RETRY_INTERVAL_TICKS = 100;
+	private static int ticksSinceTierRetry = 0;
 
 	@Override
 	public void onInitializeClient() {
@@ -105,26 +107,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 
 		ClientEntityEvents.ENTITY_LOAD.register(((entity, clientWorld) -> {
 			if (entity instanceof Player player) {
-				String pseudo = player.getName().getString();
-				RequestManager.fetchPlayerInfo(pseudo,
-						(PlayerInfo info) -> {
-							String suffix = ShowedTier.showed_tier(info);
-							((TierModifier) player).setSuffix(suffix);
-							TierSuffixCache.putSuffix(pseudo, suffix);
-							for (Entity passenger : player.getPassengers()) {
-								if (passenger instanceof Display.TextDisplay textDisplay) {
-									TextDisplayList.addIfAbsent(textDisplay);
-									updateTextDisplay(textDisplay);
-								}
-							}
-						},
-						(Http.Status status) -> {
-							if (status == Http.Status.NOT_FOUND) {
-								LOGGER.debug("{} n'est pas classé sur FranceTiers", pseudo);
-							} else {
-								LOGGER.warn("Impossible de récupérer le tier de {} ({})", pseudo, status);
-							}
-						});
+				loadPlayerTier(player);
 			} else if (entity instanceof Display.TextDisplay textDisplay) {
 				Entity vehicle = textDisplay.getVehicle();
 				if (vehicle instanceof Player player) {
@@ -152,6 +135,11 @@ public class Francetiers_tagger implements ClientModInitializer {
 					OriginalTextMap.put(textDisplay, textDisplay.getText());
 					updateTextDisplay(textDisplay);
 				}
+			}
+
+			if (++ticksSinceTierRetry >= TIER_RETRY_INTERVAL_TICKS) {
+				ticksSinceTierRetry = 0;
+				loadMissingTiers(world.players());
 			}
 
 			ModConfig config = AutoConfig.getConfigHolder(ModConfig.class).getConfig();
@@ -190,6 +178,42 @@ public class Francetiers_tagger implements ClientModInitializer {
 		LOGGER.info("france tiers tagger initialized");
 	}
 
+	private static void loadPlayerTier(Player player) {
+		String pseudo = player.getName().getString();
+		RequestManager.fetchPlayerInfo(pseudo,
+				(PlayerInfo info) -> {
+					String suffix = ShowedTier.showed_tier(info);
+					((TierModifier) player).setSuffix(suffix);
+					TierSuffixCache.putSuffix(pseudo, suffix);
+					for (Entity passenger : player.getPassengers()) {
+						if (passenger instanceof Display.TextDisplay textDisplay) {
+							TextDisplayList.addIfAbsent(textDisplay);
+							updateTextDisplay(textDisplay);
+						}
+					}
+				},
+				(Http.Status status) -> {
+					if (status == Http.Status.NOT_FOUND) {
+						LOGGER.debug("{} n'est pas classé sur FranceTiers", pseudo);
+					} else {
+						LOGGER.warn("Impossible de récupérer le tier de {} ({})", pseudo, status);
+					}
+				});
+	}
+
+	private static void loadMissingTiers(Iterable<? extends Player> players) {
+		for (Player player : players) {
+			if (((TierModifier) player).getSuffix() != null) continue;
+
+			String pseudo = player.getName().getString();
+			PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+			boolean found = cached != null && cached.result == PlayerInfoCache.Result.FOUND;
+			if (found || PlayerInfoCache.isExpired(pseudo)) {
+				loadPlayerTier(player);
+			}
+		}
+	}
+
 	public static void updateTextDisplay(Display.TextDisplay textDisplay) {
 		if (textDisplay.isRemoved()) {
 			TextDisplayList.remove(textDisplay);
@@ -223,14 +247,16 @@ public class Francetiers_tagger implements ClientModInitializer {
 		}
 	}
 
+	static Component resolveOriginalText(Component current, Component stored) {
+		return FontConstants.hasTierFont(current) ? stored : current;
+	}
+
 	public static void setTextInTextDisplay(PlayerInfo info, Display.TextDisplay textDisplay, String pseudo){
-		Component original = OriginalTextMap.get(textDisplay);
+		Component original = resolveOriginalText(textDisplay.getText(), OriginalTextMap.get(textDisplay));
 		if (original == null) {
-			original = textDisplay.getText();
-			if (!FontConstants.hasTierFont(original)) {
-				OriginalTextMap.put(textDisplay, original);
-			}
+			return;
 		}
+		OriginalTextMap.put(textDisplay, original);
 		textDisplay.setText(setSuffixTextDisplay(original, ShowedTier.showed_tier(info), pseudo));
 	}
 }

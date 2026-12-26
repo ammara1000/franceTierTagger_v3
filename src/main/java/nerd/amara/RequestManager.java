@@ -72,8 +72,12 @@ public class RequestManager {
                 try {
                     String encodedPseudo = URLEncoder.encode(pseudo, StandardCharsets.UTF_8);
                     Http.HttpResult<PlayerInfo> result = Http.getJson(Francetiers_tagger.web_url + encodedPseudo, PlayerInfo.class);
-                    if (result.status == Http.Status.OK && result.data != null) {
+                    if (result.status == Http.Status.OK && (result.data == null || !result.data.isKnownPlayer())) {
+                        result = Http.HttpResult.error(result.data == null ? Http.Status.PARSE_ERROR : Http.Status.NOT_FOUND);
+                    }
+                    if (result.status == Http.Status.OK) {
                         PlayerInfoCache.putFound(k, result.data);
+                        TierSuffixCache.invalidate(k);
                     } else if (result.status == Http.Status.NOT_FOUND) {
                         PlayerInfoCache.putNotFound(k);
                     } else {
