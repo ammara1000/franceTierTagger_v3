@@ -60,6 +60,11 @@ cd franceTierTagger_v3
 
 Le jar est généré dans `build/libs/`.
 
+## Crédits
+
+- Développement : Axxio et Amara
+- Certaines textures : MRpinguin
+
 ## Licence
 
 MIT — voir [LICENSE](LICENSE).
