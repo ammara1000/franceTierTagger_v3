@@ -37,7 +37,7 @@ public abstract class MixinPlayerEntity implements TierModifier {
         }
 
         String pseudo = ((Player) (Object) this).getName().getString();
-        String currentSuffix = TierSuffixCache.getSuffix(pseudo);
+        String currentSuffix = TierSuffixCache.getSuffix(pseudo, config.tierlist);
         if (currentSuffix == null || currentSuffix.isEmpty()) {
             currentSuffix = suffix;
         }

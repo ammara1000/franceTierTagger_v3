@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
 
 public class Http {
     private static final Logger LOGGER = LoggerFactory.getLogger("FranceTiersHttp");
-    private static final String USER_AGENT = "FranceTiersTagger/2.5.3";
+    private static final String USER_AGENT = "FranceTiersTagger/" + UpdateChecker.getCurrentVersion();
 
     private static final ExecutorService HTTP_EXECUTOR = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "francetiers-http");

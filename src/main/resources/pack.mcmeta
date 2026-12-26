@@ -1,7 +1,7 @@
 {
   "pack": {
     "description": "tier tagger france tiers",
-    "min_format": 64,
+    "min_format": 75,
     "max_format": 200
   }
 }

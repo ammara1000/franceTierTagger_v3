@@ -1,6 +1,7 @@
 package nerd.amara;
 
 import me.shedaniel.autoconfig.AutoConfig;
+import nerd.amara.tiers.Gamemode;
 import nerd.amara.tiers.GamemodeType;
 import nerd.amara.tiers.PlayerInfo;
 import nerd.amara.tiers.Tier;
@@ -22,12 +23,12 @@ public class ShowedTier {
             return null;
         }
 
-        GamemodeType currentMode = config.gamemode != null ? config.gamemode : GamemodeType.ALL;
-        if (currentMode == GamemodeType.MOD_OFF) {
+        Gamemode currentMode = config.activeGamemode();
+        if (currentMode.isOff()) {
             return null;
         }
 
-        if (currentMode != GamemodeType.ALL) {
+        if (!currentMode.isAll()) {
             String targetMode = currentMode.getDisplayName();
             if (info.tiers != null) {
                 Tier specific = info.tiers.get(targetMode);
@@ -87,7 +88,7 @@ public class ShowedTier {
         TierRank rank = TierRank.fromCode(tier);
         boolean isOld = (config != null && config.oldIcons);
         int level = isOld ? 0 : rank.getLevel();
-        GamemodeType mode = GamemodeType.fromName(category);
+        Gamemode mode = Gamemode.fromName(category);
         String gamemodeChar = (config != null && config.showKitIcon) ? mode.getGamemodeChar(level) : "";
         if (gamemodeChar.isEmpty()) {
             return rank.getEmoji();
