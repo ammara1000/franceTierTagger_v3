@@ -147,7 +147,6 @@ public class TierScreen extends Screen {
 
         int leftPaneWidth = Math.max(76, (int) (windowWidth * 0.28f));
         int rightPaneWidth = windowWidth - leftPaneWidth;
-        int gridCenterX = startX + leftPaneWidth + rightPaneWidth / 2;
         int avatarX = startX + (leftPaneWidth - 54) / 2;
         int avatarY = startY + 34;
         
@@ -201,7 +200,11 @@ public class TierScreen extends Screen {
         context.text(this.font, pointsText, startX + windowWidth - pointsWidth - 14, startY + windowHeight - 18, 0xFF55FF55);
 
         String[][] rows = tierlist == Tierlist.SUB_FRANCETIERS ? SUB_ROWS : MAIN_ROWS;
-        int spacing = Math.min(60, (rightPaneWidth - 20) / (rows[0].length - 1));
+        int columnGaps = rows[0].length - 1;
+        int firstColumnX = avatarX + 80;
+        int lastColumnX = startX + windowWidth - 35;
+        int spacing = Math.min(60, (lastColumnX - firstColumnX) / columnGaps);
+        int gridCenterX = Math.min(startX + leftPaneWidth + rightPaneWidth / 2, lastColumnX - spacing * columnGaps / 2);
         int rowSpacing = Math.min(45, (windowHeight - 80) / 3);
         int gridY = startY + 38;
         
