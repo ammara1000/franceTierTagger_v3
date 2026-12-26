@@ -27,9 +27,9 @@ public class MixinPlayerListHud {
         String pseudo = entry.getProfile().name();
         if (pseudo == null) return original;
 
-        RequestManager.fetchPlayerInfo(pseudo, (info) -> {}, (status) -> {});
+        RequestManager.fetchPlayerInfo(pseudo, config.tierlist, (info) -> {}, (status) -> {});
 
-        PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+        PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(config.tierlist.cacheKey(pseudo));
         if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
             String prefix = ShowedTier.showed_tier(cached.info, config);
             if (prefix != null && !prefix.isEmpty()) {

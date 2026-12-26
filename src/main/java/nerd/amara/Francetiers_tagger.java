@@ -3,6 +3,7 @@ package nerd.amara;
 import me.shedaniel.autoconfig.AutoConfig;
 import nerd.amara.tiers.PlayerInfo;
 import nerd.amara.tiers.Tier;
+import nerd.amara.tiers.Tierlist;
 import net.fabricmc.api.ClientModInitializer;
 
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -83,25 +84,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 		});
 
 		AutoConfig.getConfigHolder(ModConfig.class).registerSaveListener((manager, data) -> {
-			TierSuffixCache.clear();
-			if (Minecraft.getInstance().level != null) {
-				for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
-					if (entity instanceof Player player) {
-						String pseudo = player.getName().getString();
-						PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
-						if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
-							String newSuffix = ShowedTier.showed_tier(cached.info, data);
-							((TierModifier) player).setSuffix(newSuffix);
-							TierSuffixCache.putSuffix(pseudo, newSuffix);
-							for (Entity passenger : player.getPassengers()) {
-								if (passenger instanceof Display.TextDisplay textDisplay) {
-									updateTextDisplay(textDisplay);
-								}
-							}
-						}
-					}
-				}
-			}
+			refreshPlayerTags();
 			return InteractionResult.SUCCESS;
 		});
 
@@ -149,7 +132,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 				if (player.isInvisible()) continue;
 
 				String pseudo = player.getName().getString();
-				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(config.tierlist.cacheKey(pseudo));
 				if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
 					Tier tierObj = ShowedTier.getDisplayedTierObj(cached.info, config);
 					if (tierObj != null && tierObj.tier != null) {
@@ -178,10 +161,28 @@ public class Francetiers_tagger implements ClientModInitializer {
 		LOGGER.info("france tiers tagger initialized");
 	}
 
+	private static void refreshPlayerTags() {
+		TierSuffixCache.clear();
+		for (Display.TextDisplay textDisplay : TextDisplayList) {
+			Component original = resolveOriginalText(textDisplay.getText(), OriginalTextMap.get(textDisplay));
+			if (original != null) {
+				textDisplay.setText(original);
+			}
+		}
+		if (Minecraft.getInstance().level != null) {
+			for (Player player : Minecraft.getInstance().level.players()) {
+				((TierModifier) player).setSuffix(null);
+				loadPlayerTier(player);
+			}
+		}
+	}
+
 	private static void loadPlayerTier(Player player) {
 		String pseudo = player.getName().getString();
-		RequestManager.fetchPlayerInfo(pseudo,
+		Tierlist tierlist = ModConfig.activeTierlist();
+		RequestManager.fetchPlayerInfo(pseudo, tierlist,
 				(PlayerInfo info) -> {
+					if (tierlist != ModConfig.activeTierlist()) return;
 					String suffix = ShowedTier.showed_tier(info);
 					((TierModifier) player).setSuffix(suffix);
 					TierSuffixCache.putSuffix(pseudo, suffix);
@@ -202,13 +203,14 @@ public class Francetiers_tagger implements ClientModInitializer {
 	}
 
 	private static void loadMissingTiers(Iterable<? extends Player> players) {
+		Tierlist tierlist = ModConfig.activeTierlist();
 		for (Player player : players) {
 			if (((TierModifier) player).getSuffix() != null) continue;
 
 			String pseudo = player.getName().getString();
-			PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+			PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(tierlist.cacheKey(pseudo));
 			boolean found = cached != null && cached.result == PlayerInfoCache.Result.FOUND;
-			if (found || PlayerInfoCache.isExpired(pseudo)) {
+			if (found || PlayerInfoCache.isExpired(tierlist.cacheKey(pseudo))) {
 				loadPlayerTier(player);
 			}
 		}
@@ -224,7 +226,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 		if (vehicle instanceof Player player) {
 			String pseudo = player.getName().getString();
 			if (textDisplay.getText().getString().contains(pseudo)) {
-				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(pseudo);
+				PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(ModConfig.activeTierlist().cacheKey(pseudo));
 				if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {
 					setTextInTextDisplay(cached.info, textDisplay, pseudo);
 				}
