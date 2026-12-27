@@ -54,6 +54,7 @@
   "francetiers_tagger.command.refresh.success": "Tier actualisé pour",
   "francetiers_tagger.command.refresh.cooldown": "Attends encore %ss avant de réactualiser",
   "francetiers_tagger.error.not_found": "joueur introuvable",
+  "francetiers_tagger.error.rate_limited": "trop de demandes à FranceTiers, réessaie dans une minute",
   "francetiers_tagger.error.server": "le serveur FranceTiers ne répond pas correctement, réessaie plus tard",
   "francetiers_tagger.error.network": "impossible de contacter FranceTiers, vérifie ta connexion",
   "francetiers_tagger.error.parse": "réponse invalide reçue de FranceTiers",

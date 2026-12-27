@@ -31,7 +31,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class Francetiers_tagger implements ClientModInitializer {
 	public static final String MOD_ID = "francetiers_tagger";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-	public static String web_url = "https://francetiers.fr/search_playerV2.php?pseudo=";
 	public static CopyOnWriteArrayList<Display.TextDisplay> TextDisplayList = new CopyOnWriteArrayList<>();
 	public static ConcurrentHashMap<Display.TextDisplay, Component> OriginalTextMap = new ConcurrentHashMap<>();
 	private static final int TIER_RETRY_INTERVAL_TICKS = 100;
@@ -78,8 +77,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			TextDisplayList.clear();
 			OriginalTextMap.clear();
-			PlayerInfoCache.clear();
-			TierSuffixCache.clear();
+			RequestManager.clear();
 		});
 
 		AutoConfig.getConfigHolder(ModConfig.class).registerSaveListener((manager, data) -> {
@@ -179,7 +177,7 @@ public class Francetiers_tagger implements ClientModInitializer {
 	private static void loadPlayerTier(Player player) {
 		String pseudo = player.getName().getString();
 		Tierlist tierlist = ModConfig.activeTierlist();
-		RequestManager.fetchPlayerInfo(pseudo, tierlist,
+		RequestManager.loadPlayerInfo(PlayerRef.of(player), tierlist,
 				(PlayerInfo info) -> {
 					if (tierlist != ModConfig.activeTierlist()) return;
 					String suffix = ShowedTier.showed_tier(info);

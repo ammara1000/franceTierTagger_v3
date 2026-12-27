@@ -13,7 +13,7 @@
 		"homepage": "https://discord.gg/S88xZgmzm2",
 		"sources": "https://github.com/ammara1000/franceTierTagger_v3"
 	},
-	"license": "CC0-1.0",
+	"license": "MIT",
 	"icon": "assets/francetiers_tagger/icon.png",
 	"environment": "client",
 	"entrypoints": {

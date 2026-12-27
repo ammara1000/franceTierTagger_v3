@@ -84,7 +84,7 @@ public class CommandManager {
             return;
         }
         Tierlist tierlist = ModConfig.activeTierlist();
-        RequestManager.fetchPlayerInfo(name, tierlist,
+        RequestManager.requestPlayerInfo(PlayerRef.resolve(name), tierlist,
                 (PlayerInfo info) -> {
                     Minecraft.getInstance().execute(() -> {
                         Minecraft.getInstance().setScreen(new TierScreen(info, tierlist));
@@ -99,7 +99,7 @@ public class CommandManager {
             return;
         }
         Tierlist tierlist = ModConfig.activeTierlist();
-        RequestManager.forcePlayerInfoRefresh(name, tierlist,
+        RequestManager.forcePlayerInfoRefresh(PlayerRef.resolve(name), tierlist,
                 (PlayerInfo info) -> {
                     sendTwoTone(Component.translatable("francetiers_tagger.command.refresh.success"), ChatFormatting.GREEN, Component.literal(name));
                     Minecraft.getInstance().execute(() -> {
@@ -143,6 +143,7 @@ public class CommandManager {
     private static Component describeError(Http.Status status) {
         return switch (status) {
             case NOT_FOUND -> Component.translatable("francetiers_tagger.error.not_found");
+            case RATE_LIMITED -> Component.translatable("francetiers_tagger.error.rate_limited");
             case SERVER_ERROR -> Component.translatable("francetiers_tagger.error.server");
             case NETWORK_ERROR -> Component.translatable("francetiers_tagger.error.network");
             case PARSE_ERROR -> Component.translatable("francetiers_tagger.error.parse");
