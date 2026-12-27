@@ -54,6 +54,7 @@
   "francetiers_tagger.command.refresh.success": "Tier updated for",
   "francetiers_tagger.command.refresh.cooldown": "Please wait %ss before refreshing",
   "francetiers_tagger.error.not_found": "player not found",
+  "francetiers_tagger.error.rate_limited": "too many requests to FranceTiers, try again in a minute",
   "francetiers_tagger.error.server": "the FranceTiers server is not responding, try again later",
   "francetiers_tagger.error.network": "unable to reach FranceTiers, check your connection",
   "francetiers_tagger.error.parse": "invalid response received from FranceTiers",

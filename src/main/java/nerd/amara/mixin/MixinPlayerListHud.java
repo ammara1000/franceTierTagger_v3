@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import me.shedaniel.autoconfig.AutoConfig;
 import nerd.amara.FontConstants;
 import nerd.amara.ModConfig;
+import nerd.amara.PlayerRef;
 import nerd.amara.RequestManager;
 import nerd.amara.ShowedTier;
 import net.minecraft.ChatFormatting;
@@ -27,7 +28,7 @@ public class MixinPlayerListHud {
         String pseudo = entry.getProfile().name();
         if (pseudo == null) return original;
 
-        RequestManager.fetchPlayerInfo(pseudo, config.tierlist, (info) -> {}, (status) -> {});
+        RequestManager.prefetch(new PlayerRef(pseudo, entry.getProfile().id()), config.tierlist);
 
         PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(config.tierlist.cacheKey(pseudo));
         if (cached != null && cached.result == PlayerInfoCache.Result.FOUND) {

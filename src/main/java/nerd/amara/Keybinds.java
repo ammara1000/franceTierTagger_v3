@@ -71,13 +71,12 @@ public class Keybinds {
                         }
                     }
                     if (closestPlayer != null) {
-                        String pseudo = closestPlayer.getName().getString();
                         Tierlist tierlist = ModConfig.activeTierlist();
-                        RequestManager.fetchPlayerInfo(pseudo, tierlist, (PlayerInfo info) -> {
+                        RequestManager.requestPlayerInfo(PlayerRef.of(closestPlayer), tierlist, (PlayerInfo info) -> {
                             client.execute(() -> {
                                 client.gui.setScreen(new TierScreen(info, tierlist));
                             });
-                        }, null);
+                        }, status -> {});
                     }
                 }
             }
