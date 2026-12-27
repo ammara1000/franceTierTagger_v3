@@ -10,7 +10,7 @@ public class PlayerInfoCache {
     private static final long TTL_FOUND_MILLIS = 5 * 60 * 1000L;
     private static final long TTL_NOT_FOUND_MILLIS = 5 * 60 * 1000L;
     private static final long TTL_ERROR_MILLIS = 30 * 1000L;
-    private static final int MAX_ENTRIES = 300;
+    private static final int MAX_ENTRIES = 4000;
 
     public enum Result {
         FOUND,
@@ -82,7 +82,9 @@ public class PlayerInfoCache {
     }
 
     public static synchronized void putError(String pseudo, Http.Status status) {
-        cache.put(normalizeKey(pseudo), new CacheRecord(new CachedEntry(Result.ERROR, null, status), System.currentTimeMillis(), TTL_ERROR_MILLIS));
+        CachedEntry previous = get(pseudo);
+        boolean keepPrevious = previous != null && previous.result == Result.FOUND;
+        cache.put(normalizeKey(pseudo), new CacheRecord(keepPrevious ? previous : new CachedEntry(Result.ERROR, null, status), System.currentTimeMillis(), TTL_ERROR_MILLIS));
     }
 
     public static synchronized void invalidate(String pseudo) {

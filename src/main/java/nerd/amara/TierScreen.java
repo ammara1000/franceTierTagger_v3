@@ -113,7 +113,7 @@ public class TierScreen extends Screen {
     private void switchTierlist(Button button) {
         Tierlist target = tierlist.other();
         button.active = false;
-        RequestManager.fetchPlayerInfo(playerInfo.pseudo, target,
+        RequestManager.requestPlayerInfo(PlayerRef.resolve(playerInfo.pseudo), target,
                 info -> {
                     this.playerInfo = info;
                     this.tierlist = target;
@@ -190,7 +190,7 @@ public class TierScreen extends Screen {
         }
         
         String rankStr = playerInfo.global_rank != null && !playerInfo.global_rank.equals("0") ? "#" + playerInfo.global_rank : "-";
-        String ptsStr = playerInfo.total_points != null ? playerInfo.total_points : "0";
+        String ptsStr = playerInfo.total_points != null ? playerInfo.total_points : "-";
         
         Component rankText = Component.translatable("francetiers_tagger.screen.global_rank", rankStr);
         Component pointsText = Component.translatable("francetiers_tagger.screen.points", ptsStr);
