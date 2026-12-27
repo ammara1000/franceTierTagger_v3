@@ -1,31 +1,78 @@
 package nerd.amara;
 
+import nerd.amara.tiers.ApiPlayer;
 import nerd.amara.tiers.PlayerInfo;
 import nerd.amara.tiers.Tierlist;
 import net.minecraft.client.Minecraft;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 public class RequestManager {
-    private static final int THREAD_POOL_SIZE = 4;
+    private static final String BATCH_URL = "https://francetiers.fr/api/v1/players/batch";
+    private static final long BATCH_DELAY_MILLIS = 200L;
     private static final long FORCE_REFRESH_COOLDOWN_MILLIS = 30 * 1000L;
     private static final Pattern PSEUDO_PATTERN = Pattern.compile("^\\.?\\w{1,16}$");
 
-    private static final ExecutorService executor = Executors.newFixedThreadPool(THREAD_POOL_SIZE, r -> {
-        Thread t = new Thread(r, "francetiers-fetch");
-        t.setDaemon(true);
-        return t;
-    });
-
-    private static final Map<String, CompletableFuture<Http.HttpResult<PlayerInfo>>> inFlight = new ConcurrentHashMap<>();
+    private static final PlayerBatcher batcher = new PlayerBatcher(RequestManager::send, RequestManager::store, BATCH_DELAY_MILLIS);
     private static final Map<String, Long> lastForceRefresh = new ConcurrentHashMap<>();
+
+    static class BatchRequest {
+        final List<RequestedPlayer> players = new ArrayList<>();
+    }
+
+    static class RequestedPlayer {
+        final String uuid;
+        final String name;
+
+        RequestedPlayer(PlayerRef player) {
+            this.uuid = player.uuid() == null ? null : player.uuid().toString();
+            this.name = player.pseudo();
+        }
+    }
+
+    static class BatchResponse {
+        List<ApiPlayer> players;
+    }
+
+    static Http.HttpResult<List<ApiPlayer>> send(List<PlayerRef> players) {
+        BatchRequest request = new BatchRequest();
+        players.forEach(player -> request.players.add(new RequestedPlayer(player)));
+        return Http.postJson(BATCH_URL, request, BatchResponse.class).map(response -> response.players);
+    }
+
+    private static void store(PlayerRef player, Http.HttpResult<ApiPlayer> result) {
+        if (result.status == Http.Status.RATE_LIMITED) {
+            return;
+        }
+        for (Tierlist tierlist : Tierlist.values()) {
+            String key = tierlist.cacheKey(player.pseudo());
+            if (result.status == Http.Status.OK) {
+                PlayerInfoCache.putFound(key, toPlayerInfo(player, result.data, tierlist));
+            } else if (result.status == Http.Status.NOT_FOUND) {
+                PlayerInfoCache.putNotFound(key);
+            } else {
+                PlayerInfoCache.putError(key, result.status);
+            }
+        }
+        if (result.status == Http.Status.OK) {
+            TierSuffixCache.invalidate(player.pseudo());
+        }
+    }
+
+    static PlayerInfo toPlayerInfo(PlayerRef player, ApiPlayer data, Tierlist tierlist) {
+        boolean online = player.uuid() != null;
+        return data.toPlayerInfo(tierlist, online || data.name == null ? player.pseudo() : data.name);
+    }
+
+    private static boolean isValid(PlayerRef player) {
+        return player.pseudo() != null && PSEUDO_PATTERN.matcher(player.pseudo()).matches();
+    }
 
     private static void dispatchOnClient(Runnable action) {
         Minecraft client = Minecraft.getInstance();
@@ -36,102 +83,70 @@ public class RequestManager {
         }
     }
 
-    public static void fetchPlayerInfo(String pseudo, Tierlist tierlist, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError) {
-        if (pseudo == null || !PSEUDO_PATTERN.matcher(pseudo).matches()) {
-            if (onError != null) {
-                dispatchOnClient(() -> onError.accept(Http.Status.NOT_FOUND));
-            }
-            return;
+    public static void prefetch(PlayerRef player, Tierlist tierlist) {
+        if (isValid(player) && PlayerInfoCache.isExpired(tierlist.cacheKey(player.pseudo()))) {
+            batcher.request(player, false);
         }
-
-        String key = tierlist.cacheKey(pseudo);
-        PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(key);
-        boolean isExpired = PlayerInfoCache.isExpired(key);
-
-        if (cached != null) {
-            if (cached.result == PlayerInfoCache.Result.FOUND) {
-                if (onSuccess != null) {
-                    dispatchOnClient(() -> onSuccess.accept(cached.info));
-                }
-            } else if (cached.result == PlayerInfoCache.Result.ERROR) {
-                if (onError != null) {
-                    dispatchOnClient(() -> onError.accept(cached.errorStatus));
-                }
-            } else if (onError != null) {
-                dispatchOnClient(() -> onError.accept(Http.Status.NOT_FOUND));
-            }
-
-            if (!isExpired) {
-                return;
-            }
-        }
-
-        CompletableFuture<Http.HttpResult<PlayerInfo>> future = inFlight.computeIfAbsent(key, k -> {
-            CompletableFuture<Http.HttpResult<PlayerInfo>> newFuture = new CompletableFuture<>();
-            executor.submit(() -> {
-                try {
-                    String encodedPseudo = URLEncoder.encode(pseudo, StandardCharsets.UTF_8);
-                    Http.HttpResult<PlayerInfo> result = Http.getJson(Francetiers_tagger.web_url + encodedPseudo + tierlist.getUrlSuffix(), PlayerInfo.class);
-                    if (result.status == Http.Status.OK && (result.data == null || !result.data.isKnownPlayer())) {
-                        result = Http.HttpResult.error(result.data == null ? Http.Status.PARSE_ERROR : Http.Status.NOT_FOUND);
-                    }
-                    if (result.status == Http.Status.OK) {
-                        PlayerInfoCache.putFound(k, result.data);
-                        TierSuffixCache.invalidate(pseudo);
-                    } else if (result.status == Http.Status.NOT_FOUND) {
-                        PlayerInfoCache.putNotFound(k);
-                    } else {
-                        PlayerInfoCache.putError(k, result.status);
-                    }
-                    newFuture.complete(result);
-                } catch (Exception e) {
-                    PlayerInfoCache.putError(k, Http.Status.NETWORK_ERROR);
-                    newFuture.complete(Http.HttpResult.error(Http.Status.NETWORK_ERROR));
-                } finally {
-                    inFlight.remove(k);
-                }
-            });
-            return newFuture;
-        });
-
-        future.thenAccept(result -> {
-            dispatchOnClient(() -> {
-                if (result.status == Http.Status.OK && result.data != null) {
-                    if (onSuccess != null) {
-                        onSuccess.accept(result.data);
-                    }
-                } else {
-                    if (onError != null) {
-                        onError.accept(result.status);
-                    }
-                }
-            });
-        });
     }
 
-    public static void forcePlayerInfoRefresh(String pseudo, Tierlist tierlist, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError, Consumer<Long> onCooldown) {
-        if (pseudo == null || !PSEUDO_PATTERN.matcher(pseudo).matches()) {
-            if (onError != null) {
-                dispatchOnClient(() -> onError.accept(Http.Status.NOT_FOUND));
+    public static void loadPlayerInfo(PlayerRef player, Tierlist tierlist, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError) {
+        fetch(player, tierlist, false, onSuccess, onError);
+    }
+
+    public static void requestPlayerInfo(PlayerRef player, Tierlist tierlist, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError) {
+        fetch(player, tierlist, true, onSuccess, onError);
+    }
+
+    private static void fetch(PlayerRef player, Tierlist tierlist, boolean interactive, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError) {
+        if (!isValid(player)) {
+            dispatchOnClient(() -> onError.accept(Http.Status.NOT_FOUND));
+            return;
+        }
+
+        String key = tierlist.cacheKey(player.pseudo());
+        PlayerInfoCache.CachedEntry cached = PlayerInfoCache.get(key);
+        boolean alreadyShown = cached != null && cached.result == PlayerInfoCache.Result.FOUND;
+        if (alreadyShown) {
+            dispatchOnClient(() -> onSuccess.accept(cached.info));
+        }
+        if (!PlayerInfoCache.isExpired(key)) {
+            if (cached != null && !alreadyShown) {
+                dispatchOnClient(() -> onError.accept(cached.errorStatus));
             }
             return;
         }
 
-        String key = tierlist.cacheKey(pseudo);
+        batcher.request(player, interactive).thenAccept(result -> dispatchOnClient(() -> {
+            if (result.status == Http.Status.OK) {
+                onSuccess.accept(toPlayerInfo(player, result.data, tierlist));
+            } else if (!alreadyShown) {
+                onError.accept(result.status);
+            }
+        }));
+    }
+
+    public static void forcePlayerInfoRefresh(PlayerRef player, Tierlist tierlist, Consumer<PlayerInfo> onSuccess, Consumer<Http.Status> onError, Consumer<Long> onCooldown) {
+        if (!isValid(player)) {
+            dispatchOnClient(() -> onError.accept(Http.Status.NOT_FOUND));
+            return;
+        }
+
+        String key = player.pseudo().toLowerCase(Locale.ROOT);
         long now = System.currentTimeMillis();
         Long last = lastForceRefresh.get(key);
-        if (last != null) {
-            long elapsed = now - last;
-            if (elapsed < FORCE_REFRESH_COOLDOWN_MILLIS) {
-                if (onCooldown != null) {
-                    long remainingSeconds = (FORCE_REFRESH_COOLDOWN_MILLIS - elapsed + 999) / 1000L;
-                    dispatchOnClient(() -> onCooldown.accept(remainingSeconds));
-                }
-                return;
-            }
+        if (last != null && now - last < FORCE_REFRESH_COOLDOWN_MILLIS) {
+            long remainingSeconds = (FORCE_REFRESH_COOLDOWN_MILLIS - (now - last) + 999) / 1000L;
+            dispatchOnClient(() -> onCooldown.accept(remainingSeconds));
+            return;
         }
         lastForceRefresh.put(key, now);
-        PlayerInfoCache.invalidate(key);
-        fetchPlayerInfo(pseudo, tierlist, onSuccess, onError);
+        PlayerInfoCache.invalidate(tierlist.cacheKey(player.pseudo()));
+        requestPlayerInfo(player, tierlist, onSuccess, onError);
+    }
+
+    public static void clear() {
+        batcher.clear();
+        PlayerInfoCache.clear();
+        TierSuffixCache.clear();
     }
 }

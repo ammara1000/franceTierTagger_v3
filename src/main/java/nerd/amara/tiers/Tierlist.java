@@ -3,16 +3,16 @@ package nerd.amara.tiers;
 import java.util.Locale;
 
 public enum Tierlist {
-    FRANCETIERS("FranceTiers", "", ""),
-    SUB_FRANCETIERS("Sub-FranceTiers", "&mode=subfrtl", "subfrtl:");
+    FRANCETIERS("FranceTiers", "frtl", ""),
+    SUB_FRANCETIERS("Sub-FranceTiers", "subfrtl", "subfrtl:");
 
     private final String displayName;
-    private final String urlSuffix;
+    private final String apiId;
     private final String cachePrefix;
 
-    Tierlist(String displayName, String urlSuffix, String cachePrefix) {
+    Tierlist(String displayName, String apiId, String cachePrefix) {
         this.displayName = displayName;
-        this.urlSuffix = urlSuffix;
+        this.apiId = apiId;
         this.cachePrefix = cachePrefix;
     }
 
@@ -20,8 +20,8 @@ public enum Tierlist {
         return displayName;
     }
 
-    public String getUrlSuffix() {
-        return urlSuffix;
+    public String getApiId() {
+        return apiId;
     }
 
     public String cacheKey(String pseudo) {
